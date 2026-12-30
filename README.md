@@ -1,8 +1,15 @@
-This is a Kotlin Multiplatform project targeting Android, iOS, Web, Desktop (JVM), Server.
+This is a Kotlin Multiplatform project targeting Android, HarmonyOS, iOS, Web, Desktop (JVM), Server.
+
+[![KMP Module Sync](https://img.shields.io/badge/Free%20AppStore-official-brightgreen.svg)](https://github.com/free-appstore)
+[![License](https://img.shields.io/badge/license-Apache%20License%202.0-blue.svg)](https://github.com/free-appstore/kmp-module-sync/blob/main/LICENSE)
+[![Maven Central](https://img.shields.io/badge/maven--central-v1.0.0--Beta1-orange.svg)](https://central.sonatype.com/search?q=io.github.free-appstore.kmp-module-sync)
 
 * [/app/iosApp](./app/iosApp/iosApp) contains an iOS application. Even if you’re sharing your UI with Compose
   Multiplatform,
   you need this entry point for your iOS app. This is also where you should add SwiftUI code for your project.
+
+* [/app/harmonyApp](./app/harmonyApp) is a HarmonyOS native project. Use the `publishDebugBinariesToHarmonyApp` task to
+  compile the code and publish it to the harmonyApp project, then open and run the harmonyApp project in DevEco Studio.
 
 * [/app/shared](./app/shared/src) is for code that will be shared across your Compose Multiplatform applications.
   It contains several subfolders:
@@ -25,6 +32,9 @@ Use the run configurations provided by the run widget in your IDE's toolbar. You
 options:
 
 - Android app: `./gradlew :app:androidApp:assembleDebug`
+- Harmony app:  `./gradlew :app:shared:publishDebugBinariesToHarmonyApp` and open
+  the [/app/harmonyApp](./app/harmonyApp)
+  directory in DevEco Studio and run it from there.
 - Desktop app:
     - Hot reload: `./gradlew :app:desktopApp:hotRun --auto`
     - Standard run: `./gradlew :app:desktopApp:run`
