@@ -1,5 +1,0 @@
-[versions]
-maven-publish = "0.37.0"
-
-[plugins]
-maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "maven-publish" }

@@ -5,8 +5,6 @@ rootProject.name = "harmony-bridge"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {
-    includeBuild("gradle-plugin")
-
     repositories {
         google {
             mavenContent {
@@ -38,8 +36,6 @@ dependencyResolutionManagement {
 plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
-
-includeBuild("gradle-plugin")
 
 include(":app:androidApp")
 include(":app:desktopApp")

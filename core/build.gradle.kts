@@ -4,7 +4,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidMultiplatformLibrary)
-    id("io.github.free-appstore.harmony-bridge")
+    alias(libs.plugins.harmony.bridge)
 }
 
 kotlin {

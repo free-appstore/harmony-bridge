@@ -7,7 +7,7 @@ plugins {
     alias(libs.plugins.androidMultiplatformLibrary)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
-    id("io.github.free-appstore.harmony-bridge")
+    alias(libs.plugins.harmony.bridge)
 }
 
 kotlin {

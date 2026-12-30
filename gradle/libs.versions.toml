@@ -15,6 +15,7 @@ ktor = "3.5.1"
 skiko = "0.150.1"
 logback = "1.6.10"
 material3 = "1.12.0-alpha03"
+harmony-bridge = "1.0.0-Beta1"
 
 # ohos
 kotlin-ohos = "2.4.21-0.1.0"
@@ -55,3 +56,4 @@ composeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "k
 kotlinJvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin-ohos" }
 ktor = { id = "io.ktor.plugin", version.ref = "ktor" }
+harmony-bridge = { id = "io.github.free-appstore.harmony-bridge", version.ref = "harmony-bridge" }
