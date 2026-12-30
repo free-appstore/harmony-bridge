@@ -18,10 +18,6 @@ abstract class HarmonyBridgeExtension @Inject constructor(
         .convention(null)
         .apply(HasConfigurableValue::finalizeValueOnRead)
 
-    val baseName = objects.property<String>()
-        .convention(null)
-        .apply(HasConfigurableValue::finalizeValueOnRead)
-
     val ohosVersionMappings = objects.newInstance<OhosVersionMappings>()
 
     fun ohosVersionMappings(action: Action<OhosVersionMappings>) {

@@ -1,1 +1,1 @@
-rootProject.name = "harmony-gradle-plugin"
+rootProject.name = "gradle-plugin"
