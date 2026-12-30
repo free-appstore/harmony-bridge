@@ -33,12 +33,18 @@ kotlin {
     listOf(
         ohosArm64(),
         ohosX64()
-    ).forEach { target ->
-        target.binaries.sharedLib {
-            baseName = "shared"
+    ).forEach { ohosTarget ->
+        ohosTarget.binaries.sharedLib {
+            baseName = "kn"
             optimized = buildType == NativeBuildType.RELEASE
             debuggable = buildType == NativeBuildType.DEBUG
             export(libs.compose.export)
+        }
+        ohosTarget.compilations.getByName("main") {
+            cinterops.create("resource") {
+                defFile(file("src/ohosMain/cinterop/resource.def"))
+                includeDirs(file("src/ohosMain/cinterop/include"))
+            }
         }
     }
     android {
@@ -87,6 +93,9 @@ kotlin {
         jsMain.dependencies {
             implementation(libs.wrappers.browser)
         }
+        ohosMain.dependencies {
+            api(libs.compose.export)
+        }
         getByName("androidDeviceTest").dependencies {
             implementation(libs.androidx.testRunner)
         }
@@ -98,6 +107,8 @@ dependencies {
 }
 
 harmonyBridge {
+    harmonyAppProjectPath = "../harmonyApp"
+
     ohosVersionMappings {
         mapping(libs.compose.runtime, libs.versions.composeMultiplatform.ohos)
         mapping(libs.compose.foundation, libs.versions.composeMultiplatform.ohos)
@@ -110,4 +121,7 @@ harmonyBridge {
         mapping(libs.androidx.lifecycle.viewmodel.compose, libs.versions.androidx.lifecycle.ohos)
         mapping(libs.androidx.lifecycle.runtimeCompose, libs.versions.androidx.lifecycle.ohos)
     }
+}
+compose.resources {
+    generateResClass = always
 }

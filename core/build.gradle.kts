@@ -18,7 +18,10 @@ kotlin {
     wasmJs {
         browser()
     }
-    ohosArm64()
+    listOf(
+        ohosArm64(),
+        ohosX64()
+    )
     android {
         namespace = "io.github.free_appstore.harmony_bridge.core"
         compileSdk {

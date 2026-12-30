@@ -4,13 +4,23 @@ import org.gradle.api.Action
 import org.gradle.api.artifacts.MinimalExternalModuleDependency
 import org.gradle.api.internal.catalog.ExternalModuleDependencyFactory
 import org.gradle.api.model.ObjectFactory
+import org.gradle.api.provider.HasConfigurableValue
 import org.gradle.api.provider.Provider
 import org.gradle.kotlin.dsl.newInstance
+import org.gradle.kotlin.dsl.property
 import javax.inject.Inject
 
 abstract class HarmonyBridgeExtension @Inject constructor(
     objects: ObjectFactory
 ) {
+
+    val harmonyAppProjectPath = objects.property<String>()
+        .convention(null)
+        .apply(HasConfigurableValue::finalizeValueOnRead)
+
+    val baseName = objects.property<String>()
+        .convention(null)
+        .apply(HasConfigurableValue::finalizeValueOnRead)
 
     val ohosVersionMappings = objects.newInstance<OhosVersionMappings>()
 
@@ -22,52 +32,53 @@ abstract class HarmonyBridgeExtension @Inject constructor(
 abstract class OhosVersionMappings @Inject constructor() {
 
     internal val dependencyNotations = mutableListOf<DependencyNotation>()
+    private var mappingsChangedListener: ((List<DependencyNotation>) -> Unit)? = null
+
+    internal fun onMappingsChanged(listener: (List<DependencyNotation>) -> Unit) {
+        mappingsChangedListener = listener
+    }
 
     fun mapping(dependencyNotation: Any, version: Any) {
-        val dependencyNotation = parseDependencyNotation(dependencyNotation)
-        val version = parseVersion(version)
-        dependencyNotations += dependencyNotation.copy(version = version)
+        val notation = parseDependencyNotation(dependencyNotation)
+        val parsedVersion = parseVersion(version)
+        dependencyNotations += notation.copy(version = parsedVersion)
+        mappingsChangedListener?.invoke(dependencyNotations)
     }
 
     private fun parseDependencyNotation(dependencyNotation: Any): DependencyNotation = when (dependencyNotation) {
         is String -> {
-            val group = dependencyNotation.split(":")
-            if (group.size != 2 || group.first().isBlank() || group.last().isBlank()) {
+            val parts = dependencyNotation.split(":")
+            if (parts.size != 2 || parts.first().isBlank() || parts.last().isBlank()) {
                 throw HarmonyBridgeException("harmonyBridge: module must be in 'group:name' format, was '$dependencyNotation'")
             }
             DependencyNotation(
-                name = group.first(),
-                group = group.last(),
+                group = parts.first(),
+                name = parts.last(),
                 version = ""
             )
         }
 
         is Provider<*> -> {
             when (val dependencyNotation = dependencyNotation.get()) {
-                is MinimalExternalModuleDependency -> {
-                    DependencyNotation(
-                        name = dependencyNotation.name,
-                        group = dependencyNotation.group,
-                        version = ""
-                    )
-                }
+                is MinimalExternalModuleDependency -> dependencyNotation.toDependencyNotation()
 
                 else -> throw HarmonyBridgeException("harmonyBridge: dependencyNotation must be a MinimalExternalModuleDependency, was '$dependencyNotation'")
             }
         }
 
         is ExternalModuleDependencyFactory.DependencyNotationSupplier -> {
-            val dependencyNotation = dependencyNotation.asProvider().get()
-
-            DependencyNotation(
-                name = dependencyNotation.name,
-                group = dependencyNotation.group,
-                version = ""
-            )
+            dependencyNotation.asProvider().get().toDependencyNotation()
         }
 
         else -> throw HarmonyBridgeException("harmonyBridge: dependencyNotation must be a String, Provider<MinimalExternalModuleDependency> or ExternalModuleDependencyFactory.DependencyNotationSupplier, was '$dependencyNotation'")
     }
+
+    private fun MinimalExternalModuleDependency.toDependencyNotation() =
+        DependencyNotation(
+            group = group,
+            name = name,
+            version = ""
+        )
 
     private fun parseVersion(version: Any): String = when (version) {
         is String -> version
