@@ -36,6 +36,7 @@ private fun ProjectWrapper.registerPublishBinariesToHarmonyAppTask(
     val capBuildType = buildType.capitalizeUS()
     val ohosTargetNames = ohosTargetNames()
     if (ohosTargetNames.isEmpty()) return@configure
+    val sharedLibraryBaseNameByTarget = sharedLibraryBaseNameByTarget(buildType)
     val resourceGenerationTasks = this.tasks.matching { task ->
         task.name.startsWith("generateResourceAccessorsFor") ||
             task.name.startsWith("generateActualResourceCollectorsFor") ||
@@ -84,6 +85,7 @@ private fun ProjectWrapper.registerPublishBinariesToHarmonyAppTask(
         this.buildType.set(buildType)
         this.composeResourcePackages.set(composeResourcePackagesProvider)
         this.abiByTarget.set(abiByTarget)
+        this.libraryBaseNameByTarget.set(sharedLibraryBaseNameByTarget)
     }
 }
 
@@ -104,6 +106,9 @@ private abstract class PublishBinariesToHarmonyAppTask : DefaultTask() {
     @get:Input
     abstract val abiByTarget: MapProperty<String, String>
 
+    @get:Input
+    abstract val libraryBaseNameByTarget: MapProperty<String, String>
+
     @get:Inject
     abstract val fs: FileSystemOperations
 
@@ -111,23 +116,40 @@ private abstract class PublishBinariesToHarmonyAppTask : DefaultTask() {
     fun run() {
         val harmonyAppDir = this.harmonyAppProjectPath.get()
         val buildType = this.buildType.get()
-        // clear
+        val abiByTarget = this.abiByTarget.get()
+        val libraryBaseNameByTarget = this.libraryBaseNameByTarget.get()
+        val projectDirectory = this.projectDirectory.get()
+
+        // clear previously published files, including artifacts from older baseName values
+        abiByTarget.forEach { (targetName, abi) ->
+            val baseName = libraryBaseNameByTarget.getValue(targetName)
+            val includeDir = harmonyAppDir.resolve("entry/src/main/cpp/include/$abi")
+            val libsDir = harmonyAppDir.resolve("entry/libs/$abi")
+            includeDir.listFiles()
+                ?.filter { it.isFile && it.name.startsWith("lib") && it.name.endsWith("_api.h") }
+                ?.forEach { header ->
+                    val previousBaseName = header.name.removePrefix("lib").removeSuffix("_api.h")
+                    header.delete()
+                    libsDir.resolve("lib$previousBaseName.so").delete()
+                }
+            includeDir.resolve("lib${baseName}_api.h").delete()
+            libsDir.resolve("lib$baseName.so").delete()
+        }
         fs.delete {
-            listOf("arm64-v8a", "x86_64").forEach { abi ->
-                delete(harmonyAppDir.resolve("entry/src/main/cpp/include/$abi/libkn_api.h"))
-                delete(harmonyAppDir.resolve("entry/libs/$abi/libkn.so"))
-            }
             delete(harmonyAppDir.resolve("entry/src/main/resources/rawfile/composeResources"))
         }
-        val projectDirectory = this.projectDirectory.get()
-        this.abiByTarget.get().forEach { (targetName, abi) ->
-            val binDir = projectDirectory.dir("build/bin/$targetName/${buildType}Shared")
+
+        abiByTarget.forEach { (targetName, abi) ->
+            val baseName = libraryBaseNameByTarget.getValue(targetName)
+            val binDir = projectDirectory.asFile.resolve("build/bin/$targetName/${buildType}Shared")
+            deleteStaleSharedLibraryFiles(binDir, baseName)
+
             fs.copy {
-                from(binDir.dir("libkn_api.h"))
+                from(binDir.resolve("lib${baseName}_api.h"))
                 into(harmonyAppDir.resolve("entry/src/main/cpp/include/$abi"))
             }
             fs.copy {
-                from(binDir.dir("libkn.so"))
+                from(binDir.resolve("lib$baseName.so"))
                 into(harmonyAppDir.resolve("entry/libs/$abi"))
             }
         }
@@ -170,6 +192,45 @@ private fun Project.collectComposeResourcePackageMap(
         val resources = (compose as? ExtensionAware)?.extensions?.findByName("resources")
             ?: return@forEach
         this@buildMap[dir] = resources.getResourcePackage(project)
+    }
+}
+
+private fun Project.sharedLibraryBaseNameByTarget(buildType: String): Map<String, String> {
+    if (!plugins.hasPlugin(PluginIds.KOTLIN_MULTIPLATFORM)) return emptyMap()
+    val kotlinExtension = extensions.findByName("kotlin") ?: return emptyMap()
+    val targets = kotlinExtension.readPropertyValue("targets") as? NamedDomainObjectCollection<*>
+        ?: return emptyMap()
+    return targets.names.filter { "ohos" in it }.associateWith { targetName ->
+        val target = targets.findByName(targetName)
+            ?: throw HarmonyBridgeException("harmonyBridge: target '$targetName' not found")
+        val binaries = target.readPropertyValue("binaries") as? Iterable<*>
+            ?: throw HarmonyBridgeException("harmonyBridge: target '$targetName' has no binaries")
+        val sharedLibrary = binaries.filterNotNull().firstOrNull { binary ->
+            binary.readPropertyValue("name") == "${buildType}Shared" &&
+                binary.readPropertyValue("outputKind")?.toString().equals("DYNAMIC", ignoreCase = true)
+        } ?: binaries.filterNotNull().firstOrNull { binary ->
+            val binaryBuildType = binary.readPropertyValue("buildType")?.toString()
+            val outputKind = binary.readPropertyValue("outputKind")?.toString()
+            binaryBuildType.equals(buildType, ignoreCase = true) &&
+                outputKind.equals("DYNAMIC", ignoreCase = true)
+        } ?: throw HarmonyBridgeException(
+            "harmonyBridge: target '$targetName' has no $buildType shared library binary"
+        )
+        sharedLibrary.readPropertyValue("baseName") as? String
+            ?: throw HarmonyBridgeException(
+                "harmonyBridge: target '$targetName' shared library has no baseName"
+            )
+    }
+}
+
+private fun deleteStaleSharedLibraryFiles(directory: File, baseName: String) {
+    val expectedFiles = setOf("lib$baseName.so", "lib${baseName}_api.h", "libcrt.so")
+    directory.listFiles()?.forEach { file ->
+        if (!file.isFile) return@forEach
+        val isGenerated = file.name.endsWith(".so") || file.name.endsWith("_api.h")
+        if (isGenerated && file.name !in expectedFiles) {
+            file.delete()
+        }
     }
 }
 

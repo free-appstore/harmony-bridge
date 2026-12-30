@@ -1,5 +1,13 @@
 package io.github.free_appstore.harmony_bridge
 
-actual fun getPlatform(): Platform {
-    TODO("Not yet implemented")
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.toKString
+import platform.BasicServicesKit.DeviceInfo.OH_GetDistributionOSVersion
+
+@OptIn(ExperimentalForeignApi::class)
+class OhosPlatform : Platform {
+
+    override val name: String = "Ohos ${OH_GetDistributionOSVersion()?.toKString()}"
 }
+
+actual fun getPlatform(): Platform = OhosPlatform()
